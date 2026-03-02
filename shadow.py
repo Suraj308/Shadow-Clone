@@ -92,29 +92,52 @@ while True:
         mask = seg_result.category_mask.numpy_view()
 
         mask = cv2.resize(mask,(frame.shape[1],frame.shape[0]))
-        condition=mask>1
+        mask=mask.astype(np.uint8)
+        
+        condition=mask!=0
 
-        black_bg = np.zeros_like(frame)
-        person=np.where(condition[...,None],frame,black_bg)
+        #black_bg = np.zeros_like(frame)
+        #person=np.where(condition[...,None],frame,0)
+
+        person=np.zeros_like(frame)
+        person[condition]=frame[condition]
+
+
+        h,w, _ = frame.shape
+        shift_amount = int(w*0.35)
 
         #Create 2 Clones
-        clone_left=np.roll(person,-200,axis=1)
-        clone_right=np.roll(person,200,axis=1)
+        clone_left=np.roll(person,-shift_amount,axis=1)
+        clone_right=np.roll(person,shift_amount,axis=1)
 
-        output = person+clone_left+clone_right
+        output = frame.copy()
+
+        left_mask=clone_left>0
+        right_mask=clone_right>0
+
+        output[left_mask]=clone_left[left_mask]
+        output[right_mask]=clone_right[right_mask]
+
+        #output=cv2.addWeighted(output,1.0,clone_left,0.7,0)
+        #output=cv2.addWeighted(output,1.0,clone_right,0.7,0)
+
 
         cv2.putText(
             output,"Shadow Clone Activated",(50,100),cv2.FONT_HERSHEY_SIMPLEX,1.2,(0,0,255),3
         )
-        cv2.imshow("Naruto Shadow Clone", output)
+        display_frame=output
+
+       # print("mask",np.unique(mask))
     else:
-        cv2.imshow("Naruto Shadow Clone",frame)
+        display_frame=frame
 
     
     # Show Confidence
     cv2.putText(
-        frame,f"Confidence: {round(probability,2)}",(30,50),cv2.FONT_HERSHEY_SIMPLEX,0.8,(0,255,0),0
+        display_frame,f"Confidence: {round(probability,2)}",(30,50),cv2.FONT_HERSHEY_SIMPLEX,0.8,(0,255,0),0
     )
+
+    cv2.imshow("Shadow Clone",display_frame)
 
     if cv2.waitKey(1) & 0xFF == ord('q'):
         break
